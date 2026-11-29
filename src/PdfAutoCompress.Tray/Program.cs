@@ -18,13 +18,13 @@ internal static class Program
     [STAThread]
     static void Main()
     {
+        using var mutex = new Mutex(initiallyOwned: false, "PdfAutoCompress.SingleInstance");
+
         AppLogger.Configure();
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             Log.Fatal(e.ExceptionObject as Exception, "Unhandled exception");
         TaskScheduler.UnobservedTaskException += (_, e) =>
             Log.Error(e.Exception, "Unobserved task exception");
-
-        using var mutex = new Mutex(initiallyOwned: false, "PdfAutoCompress.SingleInstance");
 
         try
         {
