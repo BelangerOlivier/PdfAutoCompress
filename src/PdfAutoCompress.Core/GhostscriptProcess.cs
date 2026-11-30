@@ -15,9 +15,6 @@ public static class GhostscriptProcess
     private const string GhostscriptEnvVariable = "gs";
     private const string PathEnvVariable = "PATH";
 
-    /// <summary>
-    /// Try to find the executable path for Ghostscript.
-    /// </summary>
     public static string GetExecutablePath(string configuredPath)
     {
         if (IsConfiguredPathValid(configuredPath, out string path))
@@ -53,6 +50,66 @@ public static class GhostscriptProcess
 
         return (process.ExitCode, await stderrTask);
     }
+
+    public static int? GetPageCount(string executablePath, string path)
+    {
+        try
+        {
+            using var process = Process.Start(GetPageCountProcessInfo(executablePath, path));
+            if (process is null)
+                return null;
+
+            Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync(); // Drain so it can't block
+            if (!process.WaitForExit(PageCountTimeout))
+            {
+                try { process.Kill(entireProcessTree: true); } catch { /* Already gone */ }
+                return null;
+            }
+
+            return process.ExitCode == 0 ? ParsePageCount(stdoutTask.GetAwaiter().GetResult()) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    internal static ProcessStartInfo GetPageCountProcessInfo(string executablePath, string path)
+    {
+        var processInfo = new ProcessStartInfo(executablePath)
+        {
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+
+        processInfo.ArgumentList.Add("-q");
+        processInfo.ArgumentList.Add("-dNODISPLAY");
+        processInfo.ArgumentList.Add("-dNOPAUSE");
+        processInfo.ArgumentList.Add("-dBATCH");
+        processInfo.ArgumentList.Add("-dSAFER");
+        processInfo.ArgumentList.Add($"--permit-file-read={path}");
+        processInfo.ArgumentList.Add("-c");
+        processInfo.ArgumentList.Add($"({EscapePostScriptString(path)}) (r) file runpdfbegin pdfpagecount = quit");
+        return processInfo;
+    }
+
+    internal static string EscapePostScriptString(string value)
+        => value.Replace(@"\", @"\\").Replace("(", @"\(").Replace(")", @"\)");
+
+    internal static int? ParsePageCount(string stdout)
+    {
+        foreach (string line in stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).Reverse())
+        {
+            if (int.TryParse(line.Trim(), out int count) && count >= 0) // Gets last integer line from gs prints
+                return count;
+        }
+        return null;
+    }
+
+    private static readonly TimeSpan PageCountTimeout = TimeSpan.FromSeconds(60);
 
     internal static bool IsConfiguredPathValid(string configuredPath, out string path)
     {

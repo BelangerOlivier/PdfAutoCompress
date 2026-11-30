@@ -21,7 +21,7 @@ public static class GhostscriptCompressor
     )
     {
         runner ??= GhostscriptProcess.StartAsync;
-        validator ??= FileInspector.IsSamePageCount;
+        validator ??= (src, output) => FileInspector.IsSamePageCount(ghostscriptExe, src, output);
 
         if (!File.Exists(source))
             return null;
@@ -48,7 +48,9 @@ public static class GhostscriptCompressor
             }
 
             if (!validator(source, temp))
-                throw new PageCountMismatchException(FileInspector.GetPageCount(source), FileInspector.GetPageCount(temp));
+                throw new PageCountMismatchException(
+                    FileInspector.GetPageCount(ghostscriptExe, source) ?? 0,
+                    FileInspector.GetPageCount(ghostscriptExe, temp) ?? 0);
 
             MoveFileToDestination(temp, destination);
             return new CompressResult(destination, originalSize, newSize);
