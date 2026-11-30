@@ -144,4 +144,46 @@ public class GhostscriptProcessTests
         Assert.Contains("-dPDFSETTINGS=/screen", processInfo.ArgumentList);
         Assert.Equal("source.pdf", processInfo.ArgumentList[^1]);
     }
+
+    [Theory]
+    [InlineData(@"C:\docs\a.pdf", @"C:\\docs\\a.pdf")]
+    [InlineData("report (final).pdf", @"report \(final\).pdf")]
+    [InlineData("plain.pdf", "plain.pdf")]
+    public void EscapePostScriptStringEscapesSpecialCharacters(string input, string expected)
+    {
+        Assert.Equal(expected, GhostscriptProcess.EscapePostScriptString(input));
+    }
+
+    [Fact]
+    public void GetPageCountProcessInfoReadsTheFileUnderSafer()
+    {
+        string path = @"C:\docs\my (copy).pdf";
+
+        var process = GhostscriptProcess.GetPageCountProcessInfo("gs", path);
+
+        Assert.Contains("-dSAFER", process.ArgumentList);
+        Assert.Contains($"--permit-file-read={path}", process.ArgumentList);
+        Assert.Contains(@"(C:\\docs\\my \(copy\).pdf) (r) file runpdfbegin pdfpagecount = quit", process.ArgumentList);
+        Assert.True(process.RedirectStandardOutput);
+        Assert.True(process.CreateNoWindow);
+    }
+
+    [Theory]
+    [InlineData("12\n", 12)]
+    [InlineData("12\r\n", 12)]
+    [InlineData("Some warning\n3\n", 3)]
+    [InlineData("0\n", 0)]
+    [InlineData("", null)]
+    [InlineData("Error: /undefined in runpdfbegin\n", null)]
+    public void ParsePageCountReadsTheLastIntegerLine(string stdout, int? expected)
+    {
+        Assert.Equal(expected, GhostscriptProcess.ParsePageCount(stdout));
+    }
+
+    [Fact]
+    public void GetPageCountReturnsNullWhenGhostscriptCannotBeStarted()
+    {
+        string missing = Path.Combine(Path.GetTempPath(), $"gs-{Guid.NewGuid():N}.exe");
+        Assert.Null(GhostscriptProcess.GetPageCount(missing, "a.pdf"));
+    }
 }
