@@ -6,7 +6,15 @@
 
   <PropertyGroup>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <UseWinForms>True</UseWinForms>
+    <DisableTransitiveFrameworkReferences>true</DisableTransitiveFrameworkReferences>
   </PropertyGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+  </ItemGroup>
 
   <PropertyGroup Condition="'$(BuildPlatform)' == 'Wpf' or '$(BuildPlatform)' == 'Windows'">
     <UseWindowsForms>true</UseWindowsForms>

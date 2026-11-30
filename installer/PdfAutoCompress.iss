@@ -47,14 +47,15 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 WizardStyle=modern
 OutputDir=..\dist\installer
 OutputBaseFilename=PdfAutoCompressSetup
-Compression=lzma2
+Compression=lzma2/ultra64
 SolidCompression=yes
 
 [Tasks]
 Name: "startup"; Description: "Launch automatically when I sign in to Windows"; GroupDescription: "Startup:"
 
 [Files]
-Source: "..\dist\tray\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\tray\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; \
+    Excludes: "*.pdb,createdump.exe,mscordbi.dll,mscordaccore*.dll,msquic.dll"
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
